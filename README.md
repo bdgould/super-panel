@@ -179,6 +179,8 @@ Button configurations and app settings are stored using `electron-store` in:
 
 Metrics refresh every 6 seconds by default. Change this under **Settings → Metrics Refresh** (gear icon in the title bar). Polling pauses while the window is minimized.
 
+To lower SuperPanel's memory use, turn on **Settings → Performance → Reduce memory use**, save, then restart SuperPanel. This turns off GPU acceleration, so turn it back off if animations look choppy.
+
 ## Touch Optimizations
 
 - All interactive elements use `touch-action: manipulation` to prevent delays

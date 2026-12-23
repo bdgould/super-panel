@@ -15,6 +15,7 @@ const SETTINGS_TABS = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'metrics', label: 'Metrics' },
   { id: 'usage', label: 'AI usage' },
+  { id: 'performance', label: 'Performance' },
   { id: 'updates', label: 'Updates' },
 ];
 
@@ -38,6 +39,7 @@ export function SettingsModal({ isOpen, onClose }) {
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [usageEnabled, setUsageEnabled] = useState({ claude: false, codex: false });
+  const [reduceMemory, setReduceMemory] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const { status: update, check: checkForUpdate, install: installUpdate } = useUpdater();
 
@@ -59,6 +61,7 @@ export function SettingsModal({ isOpen, onClose }) {
       setRows(settings?.gridDimensions?.rows || DEFAULT_GRID_DIMENSIONS.rows);
       setColumns(settings?.gridDimensions?.columns || DEFAULT_GRID_DIMENSIONS.columns);
       setRefreshInterval(settings?.metricsRefreshInterval || METRICS_REFRESH_INTERVAL);
+      setReduceMemory(settings?.reduceMemory || false);
       setUsageEnabled({ claude: settings?.aiUsage?.claude?.enabled || false, codex: settings?.aiUsage?.codex?.enabled || false });
     }
   }, [isOpen]);
@@ -73,6 +76,7 @@ export function SettingsModal({ isOpen, onClose }) {
           columns: parseInt(columns, 10),
         },
         metricsRefreshInterval: parseInt(refreshInterval, 10),
+        reduceMemory,
         aiUsage: { claude: { enabled: usageEnabled.claude }, codex: { enabled: usageEnabled.codex } },
       });
 
@@ -232,6 +236,24 @@ export function SettingsModal({ isOpen, onClose }) {
 
           <section role="tabpanel" id="settings-panel-usage" aria-labelledby="settings-tab-usage" hidden={activeTab !== 'usage'} tabIndex={0}>
             <UsageSettings enabled={usageEnabled} onChange={(id, enabled) => setUsageEnabled(previous => ({ ...previous, [id]: enabled }))} />
+          </section>
+
+          <section role="tabpanel" id="settings-panel-performance" aria-labelledby="settings-tab-performance" hidden={activeTab !== 'performance'} tabIndex={0}>
+            <h3 className={styles.sectionTitle}>Performance</h3>
+            <p className={styles.sectionDescription}>Choose how SuperPanel uses your computer's resources.</p>
+            <label className={styles.usageToggle}>
+              <input
+                type="checkbox"
+                checked={reduceMemory}
+                onChange={(e) => setReduceMemory(e.target.checked)}
+                aria-describedby="reduce-memory-help"
+              />
+              Reduce memory use
+            </label>
+            <p id="reduce-memory-help" className={styles.helpText}>
+              Turns off GPU acceleration. If animations look choppy, turn this back off.
+              Takes effect the next time SuperPanel starts.
+            </p>
           </section>
 
           <section role="tabpanel" id="settings-panel-updates" aria-labelledby="settings-tab-updates" hidden={activeTab !== 'updates'} tabIndex={0}>
