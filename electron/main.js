@@ -61,13 +61,17 @@ function createWindow() {
   // Push window state to the renderer so the title bar and layout react to
   // fullscreen and maximize changes, however they were triggered (F11, the
   // title bar, or Windows itself)
-  const sendState = () => {
+  const sendState = (overrides = {}) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('window:state', getWindowState());
+      mainWindow.webContents.send('window:state', { ...getWindowState(), ...overrides });
     }
   };
-  for (const event of ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize', 'restore']) {
-    mainWindow.on(event, sendState);
+  // On Windows the fullscreen events fire before isFullScreen() reports the
+  // new value, so send the value the event implies.
+  mainWindow.on('enter-full-screen', () => sendState({ isFullscreen: true }));
+  mainWindow.on('leave-full-screen', () => sendState({ isFullscreen: false }));
+  for (const event of ['maximize', 'unmaximize', 'restore']) {
+    mainWindow.on(event, () => sendState());
   }
 
   // Toggle fullscreen with F11
