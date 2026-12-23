@@ -21,7 +21,8 @@ const COMMON_EMOJIS = [
   '⚠️', '⛔', '🚫', '✅', '❌', '➕', '➖', '✖️',
 ];
 
-export default function IconPicker({ value, onChange, buttonId }) {
+// onError(message | null) reports upload problems to the surrounding modal
+export default function IconPicker({ value, onChange, buttonId, onError }) {
   const [mode, setMode] = useState(MODES.FONTAWESOME);
   const [selectedCategory, setSelectedCategory] = useState('system');
   const [searchQuery, setSearchQuery] = useState('');
@@ -54,18 +55,20 @@ export default function IconPicker({ value, onChange, buttonId }) {
   // Handle file upload
   const handleFileSelect = async (event) => {
     const file = event.target.files?.[0];
+    // Clear the input so choosing the same file again still fires onChange
+    event.target.value = '';
     if (!file) return;
 
     // Validate file type
     const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/x-icon'];
     if (!validTypes.includes(file.type)) {
-      alert('Please select a valid image file (PNG, JPG, SVG, or ICO)');
+      onError?.('Choose a PNG, JPG, SVG, or ICO image.');
       return;
     }
 
     // Validate file size (512KB max)
     if (file.size > 512 * 1024) {
-      alert('Image file must be smaller than 512KB');
+      onError?.('Images must be smaller than 512KB.');
       return;
     }
 
@@ -73,23 +76,24 @@ export default function IconPicker({ value, onChange, buttonId }) {
     const reader = new FileReader();
     reader.onload = async (e) => {
       const base64Data = e.target.result;
-      setUploadPreview(base64Data);
 
       try {
         // Call IPC to save the image
         const result = await window.electron.config.uploadIcon(buttonId, base64Data);
 
         if (result.success) {
+          onError?.(null);
+          setUploadPreview(base64Data);
           onChange({
             type: 'image',
             value: result.filename,
           });
         } else {
-          alert('Failed to upload image: ' + result.error);
+          onError?.(`Image was not uploaded: ${result.error}`);
         }
       } catch (error) {
         console.error('Upload error:', error);
-        alert('Failed to upload image');
+        onError?.('Image was not uploaded. Try again.');
       }
     };
     reader.readAsDataURL(file);

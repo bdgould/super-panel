@@ -73,5 +73,10 @@ contextBridge.exposeInMainWorld('electron', {
     close: () => ipcRenderer.send('window:close'),
     toggleFullscreen: () => ipcRenderer.send('window:toggle-fullscreen'),
     getState: () => ipcRenderer.invoke('window:get-state'),
+    onState: (callback) => {
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on('window:state', listener);
+      return () => ipcRenderer.removeListener('window:state', listener);
+    },
   },
 });

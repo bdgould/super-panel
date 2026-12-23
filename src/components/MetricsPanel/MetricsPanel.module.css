@@ -193,6 +193,10 @@
   box-shadow: 0 0 40px rgba(0, 217, 255, 0.3);
 }
 
+.detailModal:focus {
+  outline: none;
+}
+
 /* Modal Header */
 .detailModalHeader {
   display: flex;

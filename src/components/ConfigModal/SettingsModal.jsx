@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useUpdater } from '../../hooks/useUpdater';
+import { useModal } from '../../hooks/useModal';
 import {
   DEFAULT_GRID_DIMENSIONS,
   GRID_SIZE,
@@ -37,6 +38,7 @@ export function SettingsModal({ isOpen, onClose }) {
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [usageEnabled, setUsageEnabled] = useState({ claude: false, codex: false });
+  const [saveError, setSaveError] = useState(null);
   const { status: update, check: checkForUpdate, install: installUpdate } = useUpdater();
 
   const savedRefreshInterval = settings?.metricsRefreshInterval || METRICS_REFRESH_INTERVAL;
@@ -53,6 +55,7 @@ export function SettingsModal({ isOpen, onClose }) {
   useEffect(() => {
     if (isOpen) {
       setActiveTab('dashboard');
+      setSaveError(null);
       setRows(settings?.gridDimensions?.rows || DEFAULT_GRID_DIMENSIONS.rows);
       setColumns(settings?.gridDimensions?.columns || DEFAULT_GRID_DIMENSIONS.columns);
       setRefreshInterval(settings?.metricsRefreshInterval || METRICS_REFRESH_INTERVAL);
@@ -62,6 +65,7 @@ export function SettingsModal({ isOpen, onClose }) {
 
   const handleSave = async () => {
     setIsSaving(true);
+    setSaveError(null);
     try {
       const result = await saveSettings({
         gridDimensions: {
@@ -75,10 +79,10 @@ export function SettingsModal({ isOpen, onClose }) {
       if (result.success) {
         onClose();
       } else {
-        alert(`Failed to save settings: ${result.error}`);
+        setSaveError(`Settings were not saved: ${result.error}`);
       }
     } catch (error) {
-      alert(`Error saving settings: ${error.message}`);
+      setSaveError(`Settings were not saved: ${error.message}`);
     } finally {
       setIsSaving(false);
     }
@@ -91,6 +95,8 @@ export function SettingsModal({ isOpen, onClose }) {
     setRefreshInterval(settings?.metricsRefreshInterval || METRICS_REFRESH_INTERVAL);
     onClose();
   };
+
+  const dialogProps = useModal(isOpen, handleCancel);
 
   const isGridSize = value => {
     const number = Number(value);
@@ -115,7 +121,7 @@ export function SettingsModal({ isOpen, onClose }) {
 
   return (
     <div className={styles.modalOverlay} onClick={handleCancel}>
-      <div className={styles.modalContent} role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
+      <div className={styles.modalContent} {...dialogProps} aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
           <h2 id="settings-title" className={styles.modalTitle}>Settings</h2>
           <button
@@ -255,6 +261,7 @@ export function SettingsModal({ isOpen, onClose }) {
           </section>
         </div>
 
+        {saveError && <p className={styles.footerError} role="alert">{saveError}</p>}
         <div className={styles.modalFooter}>
           <button
             className={`${styles.button} ${styles.cancelButton}`}

@@ -33,6 +33,8 @@ export function Dashboard() {
   const swipeHandlers = useSwipe({
     onSwipeLeft: handleSwipeLeft,
     onSwipeRight: handleSwipeRight,
+    // Swiping inside any open dialog (or its backdrop) must not change the view behind it
+    shouldIgnore: () => document.querySelector('[aria-modal="true"]') !== null,
   });
 
   const openConfigModal = (buttonId, config) => {
@@ -51,11 +53,8 @@ export function Dashboard() {
     });
   };
 
-  // Only apply swipe handlers when modal is closed
-  const dashboardProps = configModal.isOpen ? {} : swipeHandlers;
-
   return (
-    <div className={styles.dashboard} {...dashboardProps}>
+    <div className={styles.dashboard} {...swipeHandlers}>
       <div className={styles.viewContainer}>
         {/* Buttons Panel */}
         <div

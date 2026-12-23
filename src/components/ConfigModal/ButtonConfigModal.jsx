@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useConfig } from '../../contexts/ConfigContext';
 import { ACTION_TYPES, SYSTEM_CONTROLS, DEFAULT_BUTTON_CONFIG } from '../../utils/constants';
 import IconPicker from '../IconPicker/IconPicker';
+import { useModal } from '../../hooks/useModal';
 import styles from './ButtonConfigModal.module.css';
 
 export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) {
@@ -13,10 +14,16 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
   const [actionType, setActionType] = useState(ACTION_TYPES.LAUNCH_APP);
   const [actionData, setActionData] = useState({});
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState(null);
+  // Delete asks for a second tap instead of a blocking confirm() dialog
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const dialogProps = useModal(isOpen, onClose);
 
   // Initialize form with existing config or defaults
   useEffect(() => {
     if (isOpen) {
+      setError(null);
+      setConfirmingDelete(false);
       const config = initialConfig || DEFAULT_BUTTON_CONFIG;
       setLabel(config.label || DEFAULT_BUTTON_CONFIG.label);
 
@@ -33,7 +40,8 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
       setActionType(config.actionType || DEFAULT_BUTTON_CONFIG.actionType);
 
       // Initialize actionData with defaults for system-control if needed
-      const configActionData = config.actionData || {};
+      // (copied so the saved config object is never mutated)
+      const configActionData = { ...(config.actionData || {}) };
       if (config.actionType === ACTION_TYPES.SYSTEM_CONTROL && !configActionData.action) {
         configActionData.action = SYSTEM_CONTROLS.LOCK;
       }
@@ -43,6 +51,7 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
 
   const handleSave = async () => {
     setIsSaving(true);
+    setError(null);
     try {
       const config = {
         label,
@@ -56,23 +65,27 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
       if (result.success) {
         onClose();
       } else {
-        alert('Failed to save button: ' + result.error);
+        setError(`Button was not saved: ${result.error}`);
       }
-    } catch (error) {
-      alert('Error saving button: ' + error.message);
+    } catch (saveError) {
+      setError(`Button was not saved: ${saveError.message}`);
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleDelete = async () => {
-    if (confirm('Are you sure you want to delete this button?')) {
-      const result = await deleteButton(buttonId);
-      if (result.success) {
-        onClose();
-      } else {
-        alert('Failed to delete button: ' + result.error);
-      }
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    setError(null);
+    const result = await deleteButton(buttonId);
+    if (result.success) {
+      onClose();
+    } else {
+      setConfirmingDelete(false);
+      setError(`Button was not deleted: ${result.error}`);
     }
   };
 
@@ -94,10 +107,15 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
 
   return (
     <div className={styles.overlay} onClick={onClose}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.modal}
+        {...dialogProps}
+        aria-labelledby="button-config-title"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className={styles.modalHeader}>
-          <h2 className={styles.modalTitle}>Configure Button</h2>
-          <button className={styles.closeButton} onClick={onClose}>
+          <h2 id="button-config-title" className={styles.modalTitle}>Configure Button</h2>
+          <button className={styles.closeButton} onClick={onClose} aria-label="Close">
             ×
           </button>
         </div>
@@ -125,6 +143,7 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
                 value={icon}
                 onChange={setIcon}
                 buttonId={buttonId}
+                onError={setError}
               />
             </div>
 
@@ -239,10 +258,15 @@ export function ButtonConfigModal({ isOpen, onClose, buttonId, initialConfig }) 
           </div>
         </div>
 
+        {error && <p className={styles.footerError} role="alert">{error}</p>}
         <div className={styles.modalFooter}>
           {initialConfig && (
-            <button className={styles.deleteButton} onClick={handleDelete}>
-              Delete
+            <button
+              className={`${styles.deleteButton} ${confirmingDelete ? styles.confirming : ''}`}
+              onClick={handleDelete}
+              onBlur={() => setConfirmingDelete(false)}
+            >
+              {confirmingDelete ? 'Confirm delete' : 'Delete'}
             </button>
           )}
           <div className={styles.footerRight}>

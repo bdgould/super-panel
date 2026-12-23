@@ -1,32 +1,9 @@
-import { useState, useEffect } from 'react';
 import { useUpdater } from '../../hooks/useUpdater';
 import styles from './TitleBar.module.css';
 
-export function TitleBar({ onOpenSettings }) {
-  const [isMaximized, setIsMaximized] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+// isMaximized and isFullscreen come from useWindowState in App
+export function TitleBar({ onOpenSettings, isMaximized = false, isFullscreen = false }) {
   const { status: update, install: installUpdate } = useUpdater();
-
-  // Check window state on mount and when window changes
-  useEffect(() => {
-    const updateWindowState = async () => {
-      if (window.electron?.window?.getState) {
-        const state = await window.electron.window.getState();
-        setIsMaximized(state.isMaximized);
-        setIsFullscreen(state.isFullscreen);
-      }
-    };
-
-    updateWindowState();
-
-    // Listen for window state changes
-    const handleResize = () => {
-      updateWindowState();
-    };
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   const handleMinimize = () => {
     window.electron?.window?.minimize();
@@ -49,9 +26,25 @@ export function TitleBar({ onOpenSettings }) {
     handleMaximize();
   };
 
-  // Hide title bar in fullscreen mode
+  // In fullscreen the title bar is hidden. F11 leaves fullscreen, but a
+  // touchscreen has no keyboard, so offer a small button instead.
   if (isFullscreen) {
-    return null;
+    return (
+      <button
+        type="button"
+        className={styles.exitFullscreenButton}
+        onClick={handleFullscreen}
+        aria-label="Exit fullscreen"
+        title="Exit fullscreen (F11)"
+      >
+        <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true">
+          <path
+            d="M4 0 L4 4 L0 4 L0 2.5 L2.5 2.5 L2.5 0 Z M8 0 L9.5 0 L9.5 2.5 L12 2.5 L12 4 L8 4 Z M0 8 L4 8 L4 12 L2.5 12 L2.5 9.5 L0 9.5 Z M8 8 L12 8 L12 9.5 L9.5 9.5 L9.5 12 L8 12 Z"
+            fill="currentColor"
+          />
+        </svg>
+      </button>
+    );
   }
 
   return (

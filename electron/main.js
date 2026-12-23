@@ -58,6 +58,18 @@ function createWindow() {
     mainWindow = null;
   });
 
+  // Push window state to the renderer so the title bar and layout react to
+  // fullscreen and maximize changes, however they were triggered (F11, the
+  // title bar, or Windows itself)
+  const sendState = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('window:state', getWindowState());
+    }
+  };
+  for (const event of ['enter-full-screen', 'leave-full-screen', 'maximize', 'unmaximize', 'restore']) {
+    mainWindow.on(event, sendState);
+  }
+
   // Toggle fullscreen with F11
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'F11' && input.type === 'keyDown') {
@@ -134,9 +146,8 @@ ipcMain.on('window:close', () => {
   }
 });
 
-// Get window state
-ipcMain.handle('window:get-state', () => {
-  if (mainWindow) {
+function getWindowState() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
     return {
       isMaximized: mainWindow.isMaximized(),
       isFullscreen: mainWindow.isFullScreen(),
@@ -148,4 +159,7 @@ ipcMain.handle('window:get-state', () => {
     isFullscreen: false,
     isMinimized: false,
   };
-});
+}
+
+// Get window state
+ipcMain.handle('window:get-state', () => getWindowState());

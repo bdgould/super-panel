@@ -94,9 +94,19 @@ export function formatBytes(bytes, decimals = 2) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
+// Network speed as a number and unit, for layouts that style them separately
+export function formatSpeedParts(bytesPerSecond) {
+  const units = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+  const bytes = Number.isFinite(bytesPerSecond) && bytesPerSecond > 0 ? bytesPerSecond : 0;
+  const i = bytes < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const value = parseFloat((bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1));
+  return { value: String(value), unit: units[i] };
+}
+
 // Format network speed
 export function formatSpeed(bytesPerSecond) {
-  return formatBytes(bytesPerSecond, 1) + '/s';
+  const { value, unit } = formatSpeedParts(bytesPerSecond);
+  return `${value} ${unit}`;
 }
 
 // Clamp a value between min and max

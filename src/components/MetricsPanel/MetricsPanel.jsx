@@ -8,7 +8,7 @@ import { NetworkDetail } from './NetworkDetail';
 import { DiskDetail } from './DiskDetail';
 import { TempDetail } from './TempDetail';
 import { GPUDetail } from './GPUDetail';
-import { formatSpeed } from '../../utils/constants';
+import { formatSpeedParts } from '../../utils/constants';
 import styles from './MetricsPanel.module.css';
 import { UsagePanel } from '../UsagePanel/UsagePanel';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -37,17 +37,8 @@ export function MetricsPanel({ isFullScreen = false }) {
     setExpandedMetric(null);
   };
 
-  // Format network speed for display
-  const getNetworkDisplay = () => {
-    const totalSpeed = network.rx + network.tx;
-    if (totalSpeed === 0) return { value: '0', unit: 'KB/s' };
-
-    const speed = formatSpeed(totalSpeed);
-    const parts = speed.split(' ');
-    return { value: parts[0], unit: parts[1] };
-  };
-
-  const networkDisplay = getNetworkDisplay();
+  // Combined download + upload speed for the card
+  const networkDisplay = formatSpeedParts(network.rx + network.tx);
 
   // Get primary disk usage
   const getPrimaryDiskUsage = () => {
