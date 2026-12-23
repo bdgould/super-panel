@@ -27,7 +27,8 @@ export function UsageSettings({ enabled, onChange }) {
             <h4 className={styles.usageName}>{name}</h4>
             <p className={styles.helpText} role="status">
               {state?.account?.label && <span>{state.account.label} · </span>}
-              {connecting ? 'Waiting for sign-in' : connected ? 'Connected' : state?.configured ? 'Reconnect required' : 'Not connected'}
+              {state?.organizations?.length > 0 ? 'Choose a workspace'
+                : connecting ? 'Waiting for sign-in' : connected ? 'Connected' : state?.configured ? 'Reconnect required' : 'Not connected'}
             </p>
             {state?.snapshot && <p className={styles.helpText}>
               {state.snapshot.windows.length ? state.snapshot.windows.map(window => `${window.label}: ${Math.round(window.usedPercent)}%`).join(' · ') : 'No usage windows reported'}

@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import { EventEmitter } from 'node:events';
-import { DEFAULT_REFRESH_INTERVAL, mergeSettings } from '../utils/settings.js';
+import { DEFAULT_REFRESH_INTERVAL, mergeSettings, sanitizeStoredSettings } from '../utils/settings.js';
 
 const store = new Store({
   name: 'super-panel-config',
@@ -18,7 +18,7 @@ const store = new Store({
 });
 
 export const configEvents = new EventEmitter();
-export const getAppSettings = () => mergeSettings({}, store.get('settings', {}));
+export const getAppSettings = () => mergeSettings({}, sanitizeStoredSettings(store.get('settings', {})));
 export const getUsageConnections = () => store.get('usageConnections', {});
 export function setUsageConnection(provider, connection) {
   const connections = getUsageConnections();

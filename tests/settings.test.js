@@ -5,8 +5,11 @@ import {
   MIN_REFRESH_INTERVAL,
   validateSettings,
   mergeSettings,
+  sanitizeStoredSettings,
+  MIN_GRID_SIZE,
+  MAX_GRID_SIZE,
 } from '../electron/utils/settings.js';
-import { METRICS_REFRESH_INTERVAL, METRICS_REFRESH_OPTIONS } from '../src/utils/constants.js';
+import { GRID_SIZE, METRICS_REFRESH_INTERVAL, METRICS_REFRESH_OPTIONS } from '../src/utils/constants.js';
 
 describe('refresh interval defaults', () => {
   it('main process default matches the renderer default', () => {
@@ -31,6 +34,34 @@ describe('AI usage settings', () => {
   it.each([null, [], { other: { enabled: true } }, { claude: { enabled: 'yes' } },
     { claude: { enabled: true, token: 'secret' } }])('rejects invalid usage settings: %s', aiUsage => {
     expect(() => validateSettings({ aiUsage })).toThrow('AI usage');
+  });
+});
+
+describe('grid dimensions', () => {
+  it('main process bounds match the Settings modal bounds', () => {
+    expect([MIN_GRID_SIZE, MAX_GRID_SIZE]).toEqual([GRID_SIZE.MIN, GRID_SIZE.MAX]);
+  });
+  it('accepts whole numbers from 1 to 10', () => {
+    expect(() => validateSettings({ gridDimensions: { rows: 1, columns: 10 } })).not.toThrow();
+  });
+  it.each([null, [], { rows: 3 }, { rows: 0, columns: 4 }, { rows: 3, columns: 11 },
+    { rows: NaN, columns: 4 }, { rows: '3', columns: 4 }, { rows: 2.5, columns: 4 }])(
+    'rejects %s', gridDimensions => {
+      expect(() => validateSettings({ gridDimensions })).toThrow('Grid');
+    });
+});
+
+describe('sanitizeStoredSettings', () => {
+  it('drops a grid saved blank by older versions so settings still load and save', () => {
+    const stored = { theme: 'rgb-dark', gridDimensions: { rows: null, columns: 4 }, metricsRefreshInterval: 6000 };
+    const clean = sanitizeStoredSettings(stored);
+    expect(clean).toEqual({ theme: 'rgb-dark', metricsRefreshInterval: 6000 });
+    expect(() => mergeSettings(clean, { gridDimensions: { rows: 3, columns: 4 } })).not.toThrow();
+  });
+  it('keeps valid values and tolerates a missing store', () => {
+    const stored = { gridDimensions: { rows: 2, columns: 5 }, aiUsage: { claude: { enabled: true } } };
+    expect(sanitizeStoredSettings(stored)).toEqual(stored);
+    expect(sanitizeStoredSettings(undefined)).toEqual({});
   });
 });
 

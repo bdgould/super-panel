@@ -1,25 +1,15 @@
-import { exec } from 'child_process';
+import { exec, spawn } from 'child_process';
 import { shell } from 'electron';
 import { promisify } from 'util';
+import { launchApp } from '../utils/launch.js';
 
 const execAsync = promisify(exec);
 
 export function setupActionsHandlers(ipcMain) {
-  // Launch application
+  // Launch application. Resolves once it has started, not when it exits.
   ipcMain.handle('actions:launch-app', async (event, appPath, args = []) => {
     try {
-      // Validate input
-      if (!appPath || typeof appPath !== 'string') {
-        throw new Error('Invalid application path');
-      }
-
-      // Build command with arguments
-      const argsString = args.length > 0 ? ' ' + args.join(' ') : '';
-      const command = `"${appPath}"${argsString}`;
-
-      // Execute
-      await execAsync(command, { windowsHide: true });
-
+      await launchApp(appPath, args, { spawn, openPath: target => shell.openPath(target) });
       return { success: true };
     } catch (error) {
       console.error('Error launching app:', error);

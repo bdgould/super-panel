@@ -3,6 +3,7 @@ import { useConfig } from '../../contexts/ConfigContext';
 import { useUpdater } from '../../hooks/useUpdater';
 import {
   DEFAULT_GRID_DIMENSIONS,
+  GRID_SIZE,
   METRICS_REFRESH_INTERVAL,
   METRICS_REFRESH_OPTIONS,
 } from '../../utils/constants';
@@ -91,6 +92,11 @@ export function SettingsModal({ isOpen, onClose }) {
     onClose();
   };
 
+  const isGridSize = value => {
+    const number = Number(value);
+    return value !== '' && Number.isInteger(number) && number >= GRID_SIZE.MIN && number <= GRID_SIZE.MAX;
+  };
+  const gridValid = isGridSize(rows) && isGridSize(columns);
   const totalButtons = rows * columns;
 
   const handleTabKeyDown = (event, index) => {
@@ -152,8 +158,8 @@ export function SettingsModal({ isOpen, onClose }) {
                 <input
                   id="rows"
                   type="number"
-                  min="1"
-                  max="10"
+                  min={GRID_SIZE.MIN}
+                  max={GRID_SIZE.MAX}
                   value={rows}
                   onChange={(e) => setRows(e.target.value)}
                   className={styles.input}
@@ -167,8 +173,8 @@ export function SettingsModal({ isOpen, onClose }) {
                 <input
                   id="columns"
                   type="number"
-                  min="1"
-                  max="10"
+                  min={GRID_SIZE.MIN}
+                  max={GRID_SIZE.MAX}
                   value={columns}
                   onChange={(e) => setColumns(e.target.value)}
                   className={styles.input}
@@ -177,9 +183,15 @@ export function SettingsModal({ isOpen, onClose }) {
             </div>
 
             <div className={styles.infoBox}>
-              <p className={styles.infoText}>
-                Grid will have <strong>{totalButtons}</strong> buttons ({rows} rows × {columns} columns)
-              </p>
+              {gridValid ? (
+                <p className={styles.infoText}>
+                  Grid will have <strong>{totalButtons}</strong> buttons ({rows} rows × {columns} columns)
+                </p>
+              ) : (
+                <p className={styles.errorText} role="alert">
+                  Rows and columns must be whole numbers from {GRID_SIZE.MIN} to {GRID_SIZE.MAX}.
+                </p>
+              )}
               <p className={styles.warningText}>
                 Note: Changing dimensions will preserve existing button configurations. New slots will be empty.
               </p>
@@ -254,7 +266,7 @@ export function SettingsModal({ isOpen, onClose }) {
           <button
             className={`${styles.button} ${styles.saveButton}`}
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || !gridValid}
           >
             {isSaving ? 'Saving...' : 'Save'}
           </button>

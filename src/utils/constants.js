@@ -77,6 +77,10 @@ export const DEFAULT_GRID_DIMENSIONS = {
   columns: 4,
 };
 
+// Allowed rows/columns. Keep in sync with MIN_GRID_SIZE / MAX_GRID_SIZE in
+// electron/utils/settings.js (tests/settings.test.js checks this).
+export const GRID_SIZE = { MIN: 1, MAX: 10 };
+
 // Format bytes to human readable
 export function formatBytes(bytes, decimals = 2) {
   if (bytes === 0) return '0 Bytes';
