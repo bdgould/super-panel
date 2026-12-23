@@ -1,8 +1,10 @@
+import { clamp } from './constants.js';
+
 export const USAGE_STALE_MS = 360000;
 
 // A 270-degree dial leaves room for labels at the bottom.
 export function usageDialPoint(percent, radius) {
-  const angle = (135 + Math.min(100, Math.max(0, percent)) * 2.7) * Math.PI / 180;
+  const angle = (135 + clamp(percent, 0, 100) * 2.7) * Math.PI / 180;
   return { x: 80 + radius * Math.cos(angle), y: 80 + radius * Math.sin(angle) };
 }
 
@@ -13,7 +15,7 @@ export function windowDisplay(window, snapshot, now = Date.now()) {
   const start = window.resetsAt - duration;
   const pace = !expired && !stale && window.paceSupported && Number.isFinite(duration) && duration > 0 &&
     Number.isFinite(window.resetsAt) && now >= start
-    ? Math.min(100, Math.max(0, 100 * (now - start) / duration)) : null;
+    ? clamp(100 * (now - start) / duration, 0, 100) : null;
   const difference = pace == null ? null : window.usedPercent - pace;
   const roundedDifference = difference == null ? null : Math.round(Math.abs(difference));
   const paceLabel = difference == null ? null : roundedDifference < 1 ? 'At even pace'

@@ -6,8 +6,7 @@ const MOVE_TOLERANCE = 10;
 
 /**
  * Detects tap and press-and-hold with Pointer Events, so touch, pen, and mouse
- * share one code path. (Separate touch and mouse handlers fired twice on touch
- * screens, because Chromium follows a tap with compatibility mouse events.)
+ * share one code path instead of parallel touch and mouse handlers.
  *
  * Every press that starts also ends: onPressEnd runs on release, cancel,
  * pointer leave, and when movement cancels the press, so pressed styling can

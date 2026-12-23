@@ -1,10 +1,3 @@
-// Touch target sizes
-export const BUTTON_SIZE = {
-  MIN: 44, // Minimum accessible touch target
-  COMFORTABLE: 60, // Comfortable touch target
-  LARGE: 80, // Large touch target for primary actions
-};
-
 // Long press duration (ms)
 export const LONG_PRESS_DURATION = 800;
 
@@ -61,14 +54,6 @@ export const DEFAULT_BUTTON_CONFIG = {
   actionType: ACTION_TYPES.LAUNCH_APP,
   actionData: {},
   color: '#00d9ff',
-};
-
-// Honeycomb layout configuration
-export const HONEYCOMB_CONFIG = {
-  BUTTON_SIZE: BUTTON_SIZE.COMFORTABLE,
-  GAP: 8,
-  COLUMNS: 4,
-  ROWS: 3,
 };
 
 // Default grid dimensions
