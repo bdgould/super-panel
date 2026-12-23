@@ -31,6 +31,10 @@ export function validateSettings(settings) {
     }
   }
 
+  if ('reduceMemory' in settings && typeof settings.reduceMemory !== 'boolean') {
+    throw new Error('Reduce memory use must be on or off');
+  }
+
   if ('aiUsage' in settings) {
     if (!settings.aiUsage || typeof settings.aiUsage !== 'object' || Array.isArray(settings.aiUsage)) {
       throw new Error('Invalid AI usage settings');
@@ -49,7 +53,7 @@ export function validateSettings(settings) {
 export function sanitizeStoredSettings(stored) {
   if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
   const clean = { ...stored };
-  for (const key of ['metricsRefreshInterval', 'gridDimensions', 'aiUsage']) {
+  for (const key of ['metricsRefreshInterval', 'gridDimensions', 'reduceMemory', 'aiUsage']) {
     if (!(key in clean)) continue;
     try { validateSettings({ [key]: clean[key] }); }
     catch { delete clean[key]; }

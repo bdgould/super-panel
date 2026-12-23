@@ -65,6 +65,16 @@ describe('sanitizeStoredSettings', () => {
   });
 });
 
+describe('reduce memory setting', () => {
+  it.each([true, false])('accepts and stores %s', reduceMemory => {
+    expect(mergeSettings({}, { reduceMemory }).reduceMemory).toBe(reduceMemory);
+  });
+  it.each(['true', 1, null])('rejects %s, and drops it from stored settings', reduceMemory => {
+    expect(() => validateSettings({ reduceMemory })).toThrow('Reduce memory');
+    expect(sanitizeStoredSettings({ theme: 'rgb-dark', reduceMemory })).toEqual({ theme: 'rgb-dark' });
+  });
+});
+
 describe('validateSettings', () => {
   it('rejects non-objects', () => {
     expect(() => validateSettings(null)).toThrow('Invalid settings object');

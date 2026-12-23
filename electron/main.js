@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { setupMetricsHandlers } from './ipc/metrics.js';
 import { setupActionsHandlers } from './ipc/actions.js';
-import { setupConfigHandlers, getIconsDir } from './ipc/config.js';
+import { setupConfigHandlers, getAppSettings, getIconsDir } from './ipc/config.js';
 import { ICON_PROTOCOL, iconNameFromUrl, resolveIconPath } from './utils/icons.js';
 import { setupUpdater } from './updater.js';
 import { setupUsageHandlers } from './ipc/usage.js';
@@ -18,6 +18,12 @@ let mainWindow;
 protocol.registerSchemesAsPrivileged([
   { scheme: ICON_PROTOCOL, privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
+
+// Electron only allows this before the app is ready, so a change to the
+// setting takes effect the next time SuperPanel starts.
+if (getAppSettings().reduceMemory) {
+  app.disableHardwareAcceleration();
+}
 
 function registerIconProtocol() {
   protocol.handle(ICON_PROTOCOL, request => {
