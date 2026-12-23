@@ -48,66 +48,6 @@ export function MetricsProvider({ children }) {
     }
   }, []);
 
-  // Fetch CPU metrics only
-  const fetchCPU = useCallback(async () => {
-    try {
-      const cpuData = await window.electron.metrics.getCPU();
-      setCpu(cpuData);
-    } catch (err) {
-      console.error('Error fetching CPU metrics:', err);
-    }
-  }, []);
-
-  // Fetch memory metrics only
-  const fetchMemory = useCallback(async () => {
-    try {
-      const memData = await window.electron.metrics.getMemory();
-      setMemory(memData);
-    } catch (err) {
-      console.error('Error fetching memory metrics:', err);
-    }
-  }, []);
-
-  // Fetch network metrics only
-  const fetchNetwork = useCallback(async () => {
-    try {
-      const netData = await window.electron.metrics.getNetwork();
-      setNetwork(netData);
-    } catch (err) {
-      console.error('Error fetching network metrics:', err);
-    }
-  }, []);
-
-  // Fetch disk metrics only
-  const fetchDisk = useCallback(async () => {
-    try {
-      const diskData = await window.electron.metrics.getDisk();
-      setDisk(diskData);
-    } catch (err) {
-      console.error('Error fetching disk metrics:', err);
-    }
-  }, []);
-
-  // Fetch temperature metrics only
-  const fetchTemperature = useCallback(async () => {
-    try {
-      const tempData = await window.electron.metrics.getTemperature();
-      setTemperature(tempData);
-    } catch (err) {
-      console.error('Error fetching temperature metrics:', err);
-    }
-  }, []);
-
-  // Fetch GPU metrics only
-  const fetchGPU = useCallback(async () => {
-    try {
-      const gpuData = await window.electron.metrics.getGPU();
-      setGpu(gpuData);
-    } catch (err) {
-      console.error('Error fetching GPU metrics:', err);
-    }
-  }, []);
-
   // Initial fetch
   useEffect(() => {
     fetchMetrics();
@@ -153,12 +93,6 @@ export function MetricsProvider({ children }) {
     loading,
     error,
     refresh: fetchMetrics,
-    fetchCPU,
-    fetchMemory,
-    fetchNetwork,
-    fetchDisk,
-    fetchTemperature,
-    fetchGPU,
   };
 
   return (

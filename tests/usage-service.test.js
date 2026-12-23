@@ -105,6 +105,28 @@ describe('usage collection lifecycle', () => {
     expect(service.status().claude.account.id).toBe('new-account');
     expect(persist).toHaveBeenLastCalledWith('claude', expect.objectContaining({ organizationId: 'new-account' }));
   });
+  it('waits for a workspace choice instead of re-reading every tick', async () => {
+    let time = 1000;
+    const read = vi.fn().mockResolvedValue({ needsOrganization: true, organizations: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] });
+    const { service } = fixture({ read, now: () => time });
+    service.setSettings({ aiUsage: { claude: { enabled: true } } });
+    await service.refresh('claude');
+    for (let i = 0; i < 10; i++) { time += 1000; await service.tick(); }
+    expect(read).toHaveBeenCalledOnce();
+    // A stored connection whose workspace vanished needs attention, not "waiting for sign-in"
+    expect(service.status().claude).toMatchObject({ connection: 'reconnect-required', error: { code: 'workspace' } });
+    expect(service.status().claude.organizations).toHaveLength(2);
+  });
+  it('keeps a first-time connection in the connecting state while a workspace is chosen', async () => {
+    const read = vi.fn().mockResolvedValue({ needsOrganization: true, organizations: [{ id: 'a', label: 'A' }] });
+    const { service } = fixture({ configured: false, read });
+    await service.connect('claude');
+    expect(service.status().claude.connection).toBe('connecting');
+    // Choosing a workspace reads again even though no connection is stored yet
+    read.mockResolvedValue(snapshot('a'));
+    await service.refresh('claude', { organizationId: 'a' });
+    expect(service.status().claude).toMatchObject({ connection: 'connected', organizations: [] });
+  });
   it('aborts hung requests at the deadline and releases timers on dispose', async () => {
     vi.useFakeTimers();
     const { service, providers } = fixture({ timeout: 50, read: vi.fn(({ signal }) => new Promise((_resolve, reject) => {

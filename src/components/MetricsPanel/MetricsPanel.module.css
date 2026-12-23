@@ -79,6 +79,11 @@
   transform: translateY(-2px);
 }
 
+.compactCard:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .compactCard:active {
   transform: scale(0.98);
   box-shadow: 0 0 30px var(--card-color);
@@ -186,6 +191,10 @@
   animation: scaleIn var(--transition-normal);
   overflow: hidden;
   box-shadow: 0 0 40px rgba(0, 217, 255, 0.3);
+}
+
+.detailModal:focus {
+  outline: none;
 }
 
 /* Modal Header */

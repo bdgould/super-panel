@@ -1,4 +1,5 @@
 import { useLongPress } from '../../hooks/useLongPress';
+import { clamp } from '../../utils/constants';
 import styles from './MetricsPanel.module.css';
 
 export function CompactMetricCard({ title, value, unit = '%', icon, color, onExpand, showProgress = true }) {
@@ -18,13 +19,22 @@ export function CompactMetricCard({ title, value, unit = '%', icon, color, onExp
   });
 
   const displayColor = getColor();
-  const percentage = Math.min(100, Math.max(0, parseFloat(value) || 0));
+  const percentage = clamp(parseFloat(value) || 0, 0, 100);
 
   return (
     <div
       className={styles.compactCard}
       {...longPressProps}
       style={{ '--card-color': displayColor }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${title}: ${value} ${unit}. Press and hold for details.`}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onExpand?.();
+        }
+      }}
     >
       {/* Icon */}
       <div className={styles.cardIcon}>{icon}</div>

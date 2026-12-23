@@ -124,7 +124,7 @@ See [AI usage setup and troubleshooting](docs/ai-usage.md) for workspace selecti
 
 ### Keyboard Shortcuts
 
-- **F11**: Toggle fullscreen
+- **F11**: Toggle fullscreen (on a touchscreen, tap the exit button in the top-right corner)
 - **Ctrl+Shift+I**: Open DevTools (development only)
 
 ## Project Structure
@@ -153,7 +153,9 @@ super-panel/
 │   │   └── UsageContext.jsx
 │   ├── hooks/               # Custom hooks
 │   │   ├── useSwipe.js
-│   │   └── useLongPress.js
+│   │   ├── useLongPress.js
+│   │   ├── useModal.js
+│   │   └── useWindowState.js
 │   ├── styles/              # Global styles
 │   │   ├── global.css
 │   │   └── theme.css
@@ -161,8 +163,7 @@ super-panel/
 │   │   └── constants.js
 │   ├── App.jsx              # Root component
 │   └── main.jsx             # React entry point
-├── public/                  # Static files
-│   └── index.html
+├── index.html               # Vite entry HTML
 ├── .nvmrc                   # Node version
 ├── package.json
 ├── vite.config.js
@@ -221,7 +222,8 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 - Node integration disabled in renderer
 - Preload script exposes only necessary IPC methods
 - All user inputs validated before execution
-- Command execution sandboxed via PowerShell
+- Renderer sandboxed; uploaded icons served only from the app's icons folder
+- Launch-app buttons start programs without a shell; Run Command buttons run PowerShell by design
 
 ## License
 

@@ -1,10 +1,3 @@
-// Touch target sizes
-export const BUTTON_SIZE = {
-  MIN: 44, // Minimum accessible touch target
-  COMFORTABLE: 60, // Comfortable touch target
-  LARGE: 80, // Large touch target for primary actions
-};
-
 // Long press duration (ms)
 export const LONG_PRESS_DURATION = 800;
 
@@ -63,19 +56,15 @@ export const DEFAULT_BUTTON_CONFIG = {
   color: '#00d9ff',
 };
 
-// Honeycomb layout configuration
-export const HONEYCOMB_CONFIG = {
-  BUTTON_SIZE: BUTTON_SIZE.COMFORTABLE,
-  GAP: 8,
-  COLUMNS: 4,
-  ROWS: 3,
-};
-
 // Default grid dimensions
 export const DEFAULT_GRID_DIMENSIONS = {
   rows: 3,
   columns: 4,
 };
+
+// Allowed rows/columns. Keep in sync with MIN_GRID_SIZE / MAX_GRID_SIZE in
+// electron/utils/settings.js (tests/settings.test.js checks this).
+export const GRID_SIZE = { MIN: 1, MAX: 10 };
 
 // Format bytes to human readable
 export function formatBytes(bytes, decimals = 2) {
@@ -90,9 +79,19 @@ export function formatBytes(bytes, decimals = 2) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }
 
+// Network speed as a number and unit, for layouts that style them separately
+export function formatSpeedParts(bytesPerSecond) {
+  const units = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
+  const bytes = Number.isFinite(bytesPerSecond) && bytesPerSecond > 0 ? bytesPerSecond : 0;
+  const i = bytes < 1 ? 0 : Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const value = parseFloat((bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1));
+  return { value: String(value), unit: units[i] };
+}
+
 // Format network speed
 export function formatSpeed(bytesPerSecond) {
-  return formatBytes(bytesPerSecond, 1) + '/s';
+  const { value, unit } = formatSpeedParts(bytesPerSecond);
+  return `${value} ${unit}`;
 }
 
 // Clamp a value between min and max

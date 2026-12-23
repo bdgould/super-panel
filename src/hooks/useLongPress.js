@@ -1,96 +1,99 @@
-import { useRef, useCallback } from 'react';
+import { useRef, useCallback, useEffect } from 'react';
 import { LONG_PRESS_DURATION } from '../utils/constants';
 
+// Movement (px) that turns a press into a drag or swipe and cancels it
+const MOVE_TOLERANCE = 10;
+
 /**
- * Hook for detecting long press (press and hold) gestures
- * @param {Function} onLongPress - Callback when long press is detected
- * @param {Object} options - Configuration options
- * @param {number} options.duration - Duration in ms for long press (default: LONG_PRESS_DURATION)
- * @param {Function} options.onPress - Callback for normal press (no long press)
- * @param {Function} options.onPressStart - Callback when press starts
- * @param {Function} options.onPressEnd - Callback when press ends
+ * Detects tap and press-and-hold with Pointer Events, so touch, pen, and mouse
+ * share one code path instead of parallel touch and mouse handlers.
+ *
+ * Every press that starts also ends: onPressEnd runs on release, cancel,
+ * pointer leave, and when movement cancels the press, so pressed styling can
+ * never get stuck.
+ *
+ * @param {Function} onLongPress - Called once the press has been held for `duration`
+ * @param {Object} options
+ * @param {number} options.duration - Hold time in ms (default: LONG_PRESS_DURATION)
+ * @param {Function} options.onPress - Called on release if the hold time was not reached
+ * @param {Function} options.onPressStart - Called when a press starts
+ * @param {Function} options.onPressEnd - Called whenever a press ends, for any reason
+ * @returns Props to spread on the element
  */
 export function useLongPress(onLongPress, options = {}) {
-  const {
-    duration = LONG_PRESS_DURATION,
-    onPress,
-    onPressStart,
-    onPressEnd,
-  } = options;
+  const { duration = LONG_PRESS_DURATION } = options;
+
+  // Latest callbacks, so a timer started on an older render never calls a stale one
+  const callbacks = useRef({});
+  callbacks.current = {
+    onLongPress,
+    onPress: options.onPress,
+    onPressStart: options.onPressStart,
+    onPressEnd: options.onPressEnd,
+  };
 
   const timerRef = useRef(null);
-  const isLongPressRef = useRef(false);
-  const pressStartPos = useRef({ x: 0, y: 0 });
+  const pointerRef = useRef(null); // id of the pointer pressing, or null
+  const longPressedRef = useRef(false);
+  const startRef = useRef({ x: 0, y: 0 });
 
-  const start = useCallback((event) => {
-    // Store initial position for movement detection
-    const touch = event.touches ? event.touches[0] : event;
-    pressStartPos.current = {
-      x: touch.clientX,
-      y: touch.clientY,
-    };
-
-    isLongPressRef.current = false;
-
-    if (onPressStart) {
-      onPressStart(event);
-    }
-
-    timerRef.current = setTimeout(() => {
-      isLongPressRef.current = true;
-      if (onLongPress) {
-        onLongPress(event);
-      }
-    }, duration);
-  }, [onLongPress, onPressStart, duration]);
-
-  const cancel = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+  const clearTimer = useCallback(() => {
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
   }, []);
 
-  const end = useCallback((event) => {
-    if (onPressEnd) {
-      onPressEnd(event);
-    }
+  // Ends the active press. `completed` is true only for a normal release.
+  const finish = useCallback((event, completed) => {
+    if (pointerRef.current === null) return;
+    pointerRef.current = null;
+    clearTimer();
+    callbacks.current.onPressEnd?.(event);
+    if (completed && !longPressedRef.current) callbacks.current.onPress?.(event);
+  }, [clearTimer]);
 
-    // If it was a long press, don't trigger normal press
-    if (isLongPressRef.current) {
-      cancel();
-      return;
-    }
+  const onPointerDown = useCallback((event) => {
+    if (!event.isPrimary || pointerRef.current !== null) return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
 
-    // If timer is still running, it's a normal press
-    if (timerRef.current && onPress) {
-      cancel();
-      onPress(event);
-    } else {
-      cancel();
-    }
-  }, [onPress, onPressEnd, cancel]);
+    pointerRef.current = event.pointerId;
+    longPressedRef.current = false;
+    startRef.current = { x: event.clientX, y: event.clientY };
+    callbacks.current.onPressStart?.(event);
 
-  const move = useCallback((event) => {
-    // Cancel long press if finger moves too much
-    const touch = event.touches ? event.touches[0] : event;
-    const deltaX = Math.abs(touch.clientX - pressStartPos.current.x);
-    const deltaY = Math.abs(touch.clientY - pressStartPos.current.y);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      longPressedRef.current = true;
+      callbacks.current.onLongPress?.(event);
+    }, duration);
+  }, [duration]);
 
-    // If movement is more than 10px, cancel long press
-    if (deltaX > 10 || deltaY > 10) {
-      cancel();
-    }
-  }, [cancel]);
+  const onPointerUp = useCallback((event) => {
+    if (event.pointerId === pointerRef.current) finish(event, true);
+  }, [finish]);
+
+  const onPointerCancel = useCallback((event) => {
+    if (event.pointerId === pointerRef.current) finish(event, false);
+  }, [finish]);
+
+  const onPointerMove = useCallback((event) => {
+    if (event.pointerId !== pointerRef.current) return;
+    const dx = Math.abs(event.clientX - startRef.current.x);
+    const dy = Math.abs(event.clientY - startRef.current.y);
+    if (dx > MOVE_TOLERANCE || dy > MOVE_TOLERANCE) finish(event, false);
+  }, [finish]);
+
+  // Holding a finger down also raises contextmenu; it is not wanted here
+  const onContextMenu = useCallback((event) => event.preventDefault(), []);
+
+  // Don't fire a long press after the component is gone
+  useEffect(() => clearTimer, [clearTimer]);
 
   return {
-    onMouseDown: start,
-    onMouseUp: end,
-    onMouseLeave: cancel,
-    onMouseMove: move,
-    onTouchStart: start,
-    onTouchEnd: end,
-    onTouchCancel: cancel,
-    onTouchMove: move,
+    onPointerDown,
+    onPointerUp,
+    onPointerCancel,
+    onPointerLeave: onPointerCancel,
+    onPointerMove,
+    onContextMenu,
   };
 }

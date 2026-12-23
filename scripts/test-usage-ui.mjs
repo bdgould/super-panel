@@ -15,12 +15,16 @@ const cards = page.locator('[data-usage-provider]');
 const waitCount = async count => {
   await page.waitForFunction(count => document.querySelectorAll('[data-usage-provider]').length === count, count);
 };
-const settings = async () => page.getByRole('button', { name: 'Settings', exact: true }).click();
+// Settings opens on the Dashboard tab; the usage controls are on the AI usage tab
+const settings = async () => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'AI usage', exact: true }).click();
+};
 try {
   await page.getByRole('button', { name: 'Metrics only view' }).waitFor();
   assert.equal(await cards.count(), 0);
   await settings();
-  const provider = name => page.locator('section').filter({ has: page.getByRole('heading', { name: 'AI usage', exact: true }) })
+  const provider = name => page.locator('section').filter({ has: page.getByRole('heading', { name: 'AI accounts & usage', exact: true }) })
     .locator('div').filter({ has: page.getByRole('heading', { name, exact: true }) }).first();
   for (const name of ['Anthropic · Claude', 'OpenAI · Codex']) {
     await provider(name).getByRole('button', { name: 'Connect', exact: true }).click();

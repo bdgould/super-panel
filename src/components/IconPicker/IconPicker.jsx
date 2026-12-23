@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ICON_CATEGORIES, POPULAR_ICONS, ALL_ICONS } from './iconPresets';
+import { iconUrl } from '../../utils/icons';
 import styles from './IconPicker.module.css';
 
 const MODES = {
@@ -20,7 +21,8 @@ const COMMON_EMOJIS = [
   '⚠️', '⛔', '🚫', '✅', '❌', '➕', '➖', '✖️',
 ];
 
-export default function IconPicker({ value, onChange, buttonId }) {
+// onError(message | null) reports upload problems to the surrounding modal
+export default function IconPicker({ value, onChange, buttonId, onError }) {
   const [mode, setMode] = useState(MODES.FONTAWESOME);
   const [selectedCategory, setSelectedCategory] = useState('system');
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,18 +55,20 @@ export default function IconPicker({ value, onChange, buttonId }) {
   // Handle file upload
   const handleFileSelect = async (event) => {
     const file = event.target.files?.[0];
+    // Clear the input so choosing the same file again still fires onChange
+    event.target.value = '';
     if (!file) return;
 
     // Validate file type
     const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/x-icon'];
     if (!validTypes.includes(file.type)) {
-      alert('Please select a valid image file (PNG, JPG, SVG, or ICO)');
+      onError?.('Choose a PNG, JPG, SVG, or ICO image.');
       return;
     }
 
     // Validate file size (512KB max)
     if (file.size > 512 * 1024) {
-      alert('Image file must be smaller than 512KB');
+      onError?.('Images must be smaller than 512KB.');
       return;
     }
 
@@ -72,23 +76,24 @@ export default function IconPicker({ value, onChange, buttonId }) {
     const reader = new FileReader();
     reader.onload = async (e) => {
       const base64Data = e.target.result;
-      setUploadPreview(base64Data);
 
       try {
         // Call IPC to save the image
-        const result = await window.electron.config.uploadIcon(buttonId, base64Data, file.name);
+        const result = await window.electron.config.uploadIcon(buttonId, base64Data);
 
         if (result.success) {
+          onError?.(null);
+          setUploadPreview(base64Data);
           onChange({
             type: 'image',
             value: result.filename,
           });
         } else {
-          alert('Failed to upload image: ' + result.error);
+          onError?.(`Image was not uploaded: ${result.error}`);
         }
       } catch (error) {
         console.error('Upload error:', error);
-        alert('Failed to upload image');
+        onError?.('Image was not uploaded. Try again.');
       }
     };
     reader.readAsDataURL(file);
@@ -119,7 +124,7 @@ export default function IconPicker({ value, onChange, buttonId }) {
         return <FontAwesomeIcon icon={iconData.icon} className={styles.previewFontAwesome} />;
       }
     } else if (currentIcon.type === 'image') {
-      return <img src={uploadPreview || `icon://${currentIcon.value}`} alt="Icon" className={styles.previewImage} />;
+      return <img src={uploadPreview || iconUrl(currentIcon.value)} alt="Icon" className={styles.previewImage} />;
     }
     return <span className={styles.previewEmoji}>⚡</span>;
   };
@@ -258,7 +263,7 @@ export default function IconPicker({ value, onChange, buttonId }) {
             {uploadPreview || (currentIcon.type === 'image' && currentIcon.value) ? (
               <div className={styles.uploadedPreview}>
                 <img
-                  src={uploadPreview || `icon://${currentIcon.value}`}
+                  src={uploadPreview || iconUrl(currentIcon.value)}
                   alt="Uploaded icon"
                 />
                 <p className={styles.uploadHint}>Tap to change image</p>

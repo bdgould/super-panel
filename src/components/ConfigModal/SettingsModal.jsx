@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useUpdater } from '../../hooks/useUpdater';
+import { useModal } from '../../hooks/useModal';
 import {
   DEFAULT_GRID_DIMENSIONS,
+  GRID_SIZE,
   METRICS_REFRESH_INTERVAL,
   METRICS_REFRESH_OPTIONS,
 } from '../../utils/constants';
@@ -36,6 +38,7 @@ export function SettingsModal({ isOpen, onClose }) {
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [usageEnabled, setUsageEnabled] = useState({ claude: false, codex: false });
+  const [saveError, setSaveError] = useState(null);
   const { status: update, check: checkForUpdate, install: installUpdate } = useUpdater();
 
   const savedRefreshInterval = settings?.metricsRefreshInterval || METRICS_REFRESH_INTERVAL;
@@ -52,6 +55,7 @@ export function SettingsModal({ isOpen, onClose }) {
   useEffect(() => {
     if (isOpen) {
       setActiveTab('dashboard');
+      setSaveError(null);
       setRows(settings?.gridDimensions?.rows || DEFAULT_GRID_DIMENSIONS.rows);
       setColumns(settings?.gridDimensions?.columns || DEFAULT_GRID_DIMENSIONS.columns);
       setRefreshInterval(settings?.metricsRefreshInterval || METRICS_REFRESH_INTERVAL);
@@ -61,6 +65,7 @@ export function SettingsModal({ isOpen, onClose }) {
 
   const handleSave = async () => {
     setIsSaving(true);
+    setSaveError(null);
     try {
       const result = await saveSettings({
         gridDimensions: {
@@ -74,10 +79,10 @@ export function SettingsModal({ isOpen, onClose }) {
       if (result.success) {
         onClose();
       } else {
-        alert(`Failed to save settings: ${result.error}`);
+        setSaveError(`Settings were not saved: ${result.error}`);
       }
     } catch (error) {
-      alert(`Error saving settings: ${error.message}`);
+      setSaveError(`Settings were not saved: ${error.message}`);
     } finally {
       setIsSaving(false);
     }
@@ -91,6 +96,13 @@ export function SettingsModal({ isOpen, onClose }) {
     onClose();
   };
 
+  const dialogProps = useModal(isOpen, handleCancel);
+
+  const isGridSize = value => {
+    const number = Number(value);
+    return value !== '' && Number.isInteger(number) && number >= GRID_SIZE.MIN && number <= GRID_SIZE.MAX;
+  };
+  const gridValid = isGridSize(rows) && isGridSize(columns);
   const totalButtons = rows * columns;
 
   const handleTabKeyDown = (event, index) => {
@@ -109,7 +121,7 @@ export function SettingsModal({ isOpen, onClose }) {
 
   return (
     <div className={styles.modalOverlay} onClick={handleCancel}>
-      <div className={styles.modalContent} role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
+      <div className={styles.modalContent} {...dialogProps} aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
         <div className={styles.modalHeader}>
           <h2 id="settings-title" className={styles.modalTitle}>Settings</h2>
           <button
@@ -152,8 +164,8 @@ export function SettingsModal({ isOpen, onClose }) {
                 <input
                   id="rows"
                   type="number"
-                  min="1"
-                  max="10"
+                  min={GRID_SIZE.MIN}
+                  max={GRID_SIZE.MAX}
                   value={rows}
                   onChange={(e) => setRows(e.target.value)}
                   className={styles.input}
@@ -167,8 +179,8 @@ export function SettingsModal({ isOpen, onClose }) {
                 <input
                   id="columns"
                   type="number"
-                  min="1"
-                  max="10"
+                  min={GRID_SIZE.MIN}
+                  max={GRID_SIZE.MAX}
                   value={columns}
                   onChange={(e) => setColumns(e.target.value)}
                   className={styles.input}
@@ -177,9 +189,15 @@ export function SettingsModal({ isOpen, onClose }) {
             </div>
 
             <div className={styles.infoBox}>
-              <p className={styles.infoText}>
-                Grid will have <strong>{totalButtons}</strong> buttons ({rows} rows × {columns} columns)
-              </p>
+              {gridValid ? (
+                <p className={styles.infoText}>
+                  Grid will have <strong>{totalButtons}</strong> buttons ({rows} rows × {columns} columns)
+                </p>
+              ) : (
+                <p className={styles.errorText} role="alert">
+                  Rows and columns must be whole numbers from {GRID_SIZE.MIN} to {GRID_SIZE.MAX}.
+                </p>
+              )}
               <p className={styles.warningText}>
                 Note: Changing dimensions will preserve existing button configurations. New slots will be empty.
               </p>
@@ -243,6 +261,7 @@ export function SettingsModal({ isOpen, onClose }) {
           </section>
         </div>
 
+        {saveError && <p className={styles.footerError} role="alert">{saveError}</p>}
         <div className={styles.modalFooter}>
           <button
             className={`${styles.button} ${styles.cancelButton}`}
@@ -254,7 +273,7 @@ export function SettingsModal({ isOpen, onClose }) {
           <button
             className={`${styles.button} ${styles.saveButton}`}
             onClick={handleSave}
-            disabled={isSaving}
+            disabled={isSaving || !gridValid}
           >
             {isSaving ? 'Saving...' : 'Save'}
           </button>

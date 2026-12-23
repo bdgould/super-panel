@@ -55,6 +55,8 @@ export class UsageService extends EventEmitter {
     await Promise.all(IDS.map(async id => {
       const state = this.states[id];
       if (!this.enabled[id] || state.connection === 'reconnect-required' || state.connection === 'disconnected') return;
+      // Waiting for the user to pick a Claude workspace in Settings
+      if (state.organizations.length > 0) return;
       const now = this.now();
       const resetDue = state.snapshot?.windows.some(window => window.resetsAt != null && window.resetsAt <= now && window.resetsAt > (state.snapshot?.observedAt || 0));
       if (now >= (this.nextRefresh[id] || 0) || (resetDue && !this.failures[id] && !state.resetChecked)) {
@@ -104,9 +106,13 @@ export class UsageService extends EventEmitter {
         if (generation !== this.generations[id] || this.disposed) return this.status();
         if (reading.needsOrganization) {
           state.organizations = reading.organizations;
-          state.connection = 'connecting';
+          // A stored connection whose workspace is gone needs the user's attention;
+          // a first sign-in is still in progress until a workspace is chosen.
+          state.connection = this.connections[id] ? 'reconnect-required' : 'connecting';
           state.snapshot = null;
           state.error = { code: 'workspace', message: 'Choose a Claude workspace and check the connection.', retryAfterMs: null };
+          // Nothing to collect until a workspace is chosen in Settings
+          this.nextRefresh[id] = this.now() + USAGE_REFRESH_MS;
           return this.status();
         }
         if (state.account?.id !== reading.account.id) state.snapshot = null;

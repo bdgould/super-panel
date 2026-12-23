@@ -3,7 +3,10 @@ import fs from 'fs';
 import path from 'path';
 import { app } from 'electron';
 import { EventEmitter } from 'node:events';
-import { DEFAULT_REFRESH_INTERVAL, mergeSettings } from '../utils/settings.js';
+import { DEFAULT_REFRESH_INTERVAL, mergeSettings, sanitizeStoredSettings } from '../utils/settings.js';
+import { iconFileOf, isSafeIconName, isValidButtonId, resolveIconPath, unreferencedIcons } from '../utils/icons.js';
+
+const MAX_ICON_BYTES = 512 * 1024;
 
 const store = new Store({
   name: 'super-panel-config',
@@ -18,7 +21,7 @@ const store = new Store({
 });
 
 export const configEvents = new EventEmitter();
-export const getAppSettings = () => mergeSettings({}, store.get('settings', {}));
+export const getAppSettings = () => mergeSettings({}, sanitizeStoredSettings(store.get('settings', {})));
 export const getUsageConnections = () => store.get('usageConnections', {});
 export function setUsageConnection(provider, connection) {
   const connections = getUsageConnections();
@@ -50,7 +53,7 @@ if (!store.get('settings.refreshIntervalMigrated')) {
 }
 
 // Get the icons directory path
-const getIconsDir = () => {
+export const getIconsDir = () => {
   const userDataPath = app.getPath('userData');
   const iconsDir = path.join(userDataPath, 'icons');
 
@@ -62,7 +65,31 @@ const getIconsDir = () => {
   return iconsDir;
 };
 
+// Best-effort removal of an uploaded icon file; a failure never blocks the
+// config change that triggered it.
+function removeIconFile(name) {
+  try {
+    const iconPath = resolveIconPath(getIconsDir(), name);
+    if (fs.existsSync(iconPath)) fs.unlinkSync(iconPath);
+  } catch (error) {
+    console.warn('Failed to delete icon file:', error.message);
+  }
+}
+
+// Remove icon files no saved button uses: replaced icons, and uploads left
+// behind when the configuration modal was cancelled.
+function removeUnreferencedIcons() {
+  try {
+    const files = fs.readdirSync(getIconsDir());
+    unreferencedIcons(files, store.get('buttons', {})).forEach(removeIconFile);
+  } catch (error) {
+    console.warn('Icon cleanup failed:', error.message);
+  }
+}
+
 export function setupConfigHandlers(ipcMain) {
+  removeUnreferencedIcons();
+
   // Get all button configurations
   ipcMain.handle('config:get-buttons', () => {
     try {
@@ -76,17 +103,29 @@ export function setupConfigHandlers(ipcMain) {
   // Save a button configuration
   ipcMain.handle('config:save-button', (event, buttonId, config) => {
     try {
-      if (!buttonId || typeof buttonId !== 'string') {
+      if (!isValidButtonId(buttonId)) {
         throw new Error('Invalid button ID');
+      }
+      if (!config || typeof config !== 'object' || Array.isArray(config)) {
+        throw new Error('Invalid button configuration');
+      }
+      if (config.icon?.type === 'image' && !isSafeIconName(config.icon.value)) {
+        throw new Error('Invalid icon file name');
       }
 
       const buttons = store.get('buttons', {});
+      const previousIcon = iconFileOf(buttons[buttonId]);
       buttons[buttonId] = {
         ...config,
         updatedAt: Date.now(),
       };
 
       store.set('buttons', buttons);
+
+      // The old uploaded image is no longer used by this button
+      if (previousIcon && previousIcon !== iconFileOf(buttons[buttonId])) {
+        removeIconFile(previousIcon);
+      }
 
       return { success: true, button: buttons[buttonId] };
     } catch (error) {
@@ -98,26 +137,13 @@ export function setupConfigHandlers(ipcMain) {
   // Delete a button configuration
   ipcMain.handle('config:delete-button', (event, buttonId) => {
     try {
-      if (!buttonId || typeof buttonId !== 'string') {
+      if (!isValidButtonId(buttonId)) {
         throw new Error('Invalid button ID');
       }
 
       const buttons = store.get('buttons', {});
-      const buttonConfig = buttons[buttonId];
-
-      // Clean up associated icon file if it's an image type
-      if (buttonConfig?.icon?.type === 'image' && buttonConfig.icon.value) {
-        try {
-          const iconsDir = getIconsDir();
-          const iconPath = path.join(iconsDir, buttonConfig.icon.value);
-          if (fs.existsSync(iconPath)) {
-            fs.unlinkSync(iconPath);
-          }
-        } catch (iconError) {
-          console.warn('Failed to delete icon file:', iconError);
-          // Continue with button deletion even if icon cleanup fails
-        }
-      }
+      const iconFile = iconFileOf(buttons[buttonId]);
+      if (iconFile) removeIconFile(iconFile);
 
       delete buttons[buttonId];
       store.set('buttons', buttons);
@@ -152,9 +178,10 @@ export function setupConfigHandlers(ipcMain) {
   });
 
   // Upload and save icon image
-  ipcMain.handle('config:upload-icon', (event, buttonId, base64Data, originalFilename) => {
+  ipcMain.handle('config:upload-icon', (event, buttonId, base64Data) => {
     try {
-      if (!buttonId || typeof buttonId !== 'string') {
+      // buttonId becomes part of the file name, so it must be a plain slot ID
+      if (!isValidButtonId(buttonId)) {
         throw new Error('Invalid button ID');
       }
 
@@ -170,6 +197,11 @@ export function setupConfigHandlers(ipcMain) {
 
       const mimeType = matches[1];
       const base64Content = matches[2];
+
+      // Reject oversized uploads before decoding them (base64 is 4/3 the size)
+      if (base64Content.length > Math.ceil((MAX_ICON_BYTES * 4) / 3) + 4) {
+        throw new Error('Image file too large. Maximum size is 512KB');
+      }
 
       // Validate mime type
       const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/svg+xml', 'image/x-icon'];
@@ -191,43 +223,21 @@ export function setupConfigHandlers(ipcMain) {
       const filename = `${buttonId}-${timestamp}.${ext}`;
 
       // Get icons directory
-      const iconsDir = getIconsDir();
-      const filepath = path.join(iconsDir, filename);
+      const filepath = resolveIconPath(getIconsDir(), filename);
 
       // Write file
       const buffer = Buffer.from(base64Content, 'base64');
 
       // Validate file size (512KB max)
-      if (buffer.length > 512 * 1024) {
+      if (buffer.length > MAX_ICON_BYTES) {
         throw new Error('Image file too large. Maximum size is 512KB');
       }
 
       fs.writeFileSync(filepath, buffer);
 
-      return { success: true, filename, filepath };
+      return { success: true, filename };
     } catch (error) {
       console.error('Error uploading icon:', error);
-      return { success: false, error: error.message };
-    }
-  });
-
-  // Get icon file path
-  ipcMain.handle('config:get-icon-path', (event, filename) => {
-    try {
-      if (!filename || typeof filename !== 'string') {
-        throw new Error('Invalid filename');
-      }
-
-      const iconsDir = getIconsDir();
-      const filepath = path.join(iconsDir, filename);
-
-      if (!fs.existsSync(filepath)) {
-        throw new Error('Icon file not found');
-      }
-
-      return { success: true, filepath };
-    } catch (error) {
-      console.error('Error getting icon path:', error);
       return { success: false, error: error.message };
     }
   });

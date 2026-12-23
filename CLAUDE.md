@@ -25,8 +25,12 @@ npm run build
 npm run electron:build:win
 # Output: dist-electron/*.exe
 
-# Unit tests (Vitest, files in tests/)
+# Unit tests (Vitest, files in tests/; *.test.jsx files run in jsdom)
 npm test
+
+# Usage-card UI regression in a real Electron window (needs `npm run build`
+# first and Playwright available, e.g. `npm i --no-save playwright`)
+node scripts/test-usage-ui.mjs
 ```
 
 ### Node Version
@@ -53,6 +57,7 @@ nvm use
 
 **Preload Script** (`electron/preload.cjs`):
 - **Uses CommonJS** (not ES modules) - Electron requirement
+- Runs sandboxed, so it may only `require('electron')` for `contextBridge` and `ipcRenderer`
 - Exposes `window.electron` API to renderer
 - Security boundary - only whitelisted IPC methods exposed
 
@@ -69,9 +74,10 @@ window.electron.{category}.{method}()
 - `metrics.*` - System information (CPU, GPU, RAM, network, disk, temperature)
 - `actions.*` - Button actions (launch app, run command, open URL, system control)
 - `config.*` - Configuration persistence (get/save/delete buttons, settings)
-- `window.*` - Window controls (minimize, maximize, fullscreen, close)
+- `window.*` - Window controls (minimize, maximize, fullscreen, close) and `onState`, which the main process pushes on fullscreen and maximize changes
 - `app.*` - Application controls (quit)
 - `updater.*` - Auto-update status, manual check, and restart-to-install
+- `usage.*` - Claude and Codex account connection and usage readings (see AI Usage Cards)
 
 **Handler pattern** (in `electron/ipc/*.js`):
 ```javascript
@@ -98,8 +104,11 @@ ipcMain.handle('category:method', async (event, ...args) => {
 - **MetricsContext** - System metrics
   - Polls via IPC every `settings.metricsRefreshInterval` ms (default 6000, set in the Settings modal)
   - Pauses polling while the window is hidden (minimized) and refreshes immediately when shown
-  - Provides individual and bulk fetch methods
+  - Provides the latest readings and `refresh()` for an immediate poll
   - Auto-cleanup on unmount
+
+- **UsageContext** - AI usage status pushed from the main-process `UsageService`
+  - Provides `status`, `error`, and `act(action, ...args)` for connect, refresh, disconnect, and chooseRuntime
 
 ### Component Architecture
 
@@ -113,6 +122,7 @@ App
     ├── HoneycombGrid
     │   └── HoneycombButton (12 buttons, 4x3 grid)
     ├── MetricsPanel (responsive grid: 2 cols default, 3 cols full-screen)
+    │   ├── UsagePanel (Claude/Codex cards, left column, only when enabled)
     │   ├── CompactMetricCard (6 cards: CPU, GPU, RAM, Network, Disk, Temp; GPU hidden without NVIDIA)
     │   └── DetailedMetricModal (expands on long-press)
     └── ButtonConfigModal
@@ -127,9 +137,20 @@ App
 ### Custom Hooks
 
 **useLongPress** (`src/hooks/useLongPress.js`):
-- Detects 800ms press-and-hold
-- Cancels if movement > 10px
-- Returns props to spread on elements: `{onTouchStart, onTouchEnd, onMouseDown, ...}`
+- Detects tap and 800ms press-and-hold with Pointer Events (one path for touch, pen, and mouse)
+- Cancels if movement > 10px; ignores non-primary pointers and mouse buttons
+- `onPressEnd` runs whenever a press ends (release, cancel, leave, or movement), so pressed styling never sticks
+- Returns props to spread on elements: `{onPointerDown, onPointerUp, onPointerCancel, onPointerLeave, onPointerMove, onContextMenu}`
+- Keyboard activation is separate: buttons use `onClick` with `event.detail === 0`; cards handle Enter/Space
+
+**useModal** (`src/hooks/useModal.js`):
+- Shared dialog behaviour: Escape closes, focus moves in and is trapped, focus returns on close
+- Spread its props on the dialog element (it sets `role="dialog"` and `aria-modal`)
+- The Dashboard ignores swipes while any `[aria-modal="true"]` element exists
+
+**useWindowState** (`src/hooks/useWindowState.js`):
+- Maximize/fullscreen state from `window.electron.window.onState`
+- `App` sets the `--titlebar-height` CSS variable from it (0 in fullscreen, where the title bar becomes an Exit fullscreen button)
 
 **useSwipe** (`src/hooks/useSwipe.js`):
 - Detects directional swipes
@@ -150,7 +171,9 @@ Configured via `ButtonConfigModal`, executed via `ConfigContext.executeAction()`
 
 1. **launch-app** - Execute application
    - `actionData: { path, args[] }`
-   - Uses child_process.exec
+   - `.exe`/`.com`: `spawn` detached with no shell (args passed verbatim); resolves once started, never waits for exit
+   - Other paths (`.lnk`, `.bat`, documents): `shell.openPath`; args are rejected for these
+   - Logic lives in `electron/utils/launch.js` so it can be unit-tested
 
 2. **run-command** - PowerShell command
    - `actionData: { command }`
@@ -209,9 +232,23 @@ Configured via `ButtonConfigModal`, executed via `ConfigContext.executeAction()`
 }
 ```
 
-`metricsRefreshInterval` must be an integer from 1000 to 300000 (validated in `config:save-settings`). The default lives in two places that must stay in sync: `DEFAULT_REFRESH_INTERVAL` in `electron/ipc/config.js` and `METRICS_REFRESH_INTERVAL` in `src/utils/constants.js`. The main process cannot import from `src/` because the packaged app ships only `dist/` and `electron/`. On startup, a stored value of exactly 2000 (the old fixed default) is migrated once to the new default, and `refreshIntervalMigrated` records that.
+Settings are validated in `electron/utils/settings.js` (`validateSettings`), which has no Electron import so tests can load it. `metricsRefreshInterval` must be an integer from 1000 to 300000, and `gridDimensions` rows and columns integers from 1 to 10. Values already on disk that fail validation are dropped on load by `sanitizeStoredSettings`. Two pairs of constants must stay in sync, and `tests/settings.test.js` fails if they drift: `DEFAULT_REFRESH_INTERVAL` (`electron/utils/settings.js`) with `METRICS_REFRESH_INTERVAL` (`src/utils/constants.js`), and `MIN_GRID_SIZE`/`MAX_GRID_SIZE` with `GRID_SIZE`. The main process cannot import from `src/` because the packaged app ships only `dist/` and `electron/`. On startup, a stored value of exactly 2000 (the old fixed default) is migrated once to the new default, and `refreshIntervalMigrated` records that.
 
-**Default buttons:** 12 slots (button-0 through button-11) in 4x3 honeycomb grid.
+**Default buttons:** 12 slots (button-0 through button-11) in 4x3 honeycomb grid. Button IDs must match `button-<n>`.
+
+**Uploaded icons:** stored as `<buttonId>-<timestamp>.<ext>` in the icons folder and shown through the privileged `sp-icon://icons/<name>` protocol registered in `electron/main.js` (works from both the dev server and `file://`). `electron/utils/icons.js` validates every name so nothing resolves outside the folder. Saving a button deletes the image it replaced, and startup deletes icon files no button references.
+
+## AI Usage Cards
+
+Opt-in Claude and Codex usage dials. User docs: `docs/ai-usage.md`; design and validation record: `docs/ai-usage-plan.md`, `docs/ai-usage-validation.md`.
+
+- Main process: `electron/usage/service.js` (`UsageService`: polling every 3 min while visible, backoff, retry-after, coalescing), `providers/claude.js` (undocumented claude.ai web API through an isolated session; cookies encrypted with `safeStorage`), `providers/codex.js` + `rpc.js` (private `codex app-server` child over stdio JSON-RPC, own `CODEX_HOME`, keyring credentials), `normalize.js`, `errors.js`. IPC in `electron/ipc/usage.js`.
+- Renderer: `UsageContext`, `src/components/UsagePanel/`, `src/components/ConfigModal/UsageSettings.jsx`, `src/utils/usage.js`.
+- Two-step opt-in: Connect is immediate; "Show on dashboard" is saved with Settings. `saveAppSettings` refuses to enable a provider without a stored connection.
+- Only curated `publicError()` messages and normalized readings cross IPC; never credentials or raw responses.
+- Never fabricate readings: at a reset the old percentage is withheld until a new reading; readings older than `USAGE_STALE_MS` (defined in both the service and `src/utils/usage.js`, test-enforced) lose their pace tick.
+- While a Claude workspace choice is pending, polling stops until the user picks one in Settings.
+- Diagnostics: `electron . --usage-smoke` and `electron . --usage-prototype` (see `electron/main.js`).
 
 ## View Modes
 
@@ -297,10 +334,11 @@ Navigation:
 
 - Context isolation enabled (`contextIsolation: true`)
 - Node integration disabled in renderer (`nodeIntegration: false`)
-- Sandbox disabled only for systeminformation access
+- Renderer sandbox enabled (`sandbox: true`); systeminformation runs in the main process
 - All IPC calls validated in main process handlers
 - No eval() or unsafe HTML rendering
-- Shell commands validated before execution
+- run-command and system-control use PowerShell by design; launch-app never uses a shell
+- Icon file names and button IDs validated before any file system access
 
 ## Debugging
 
@@ -310,7 +348,7 @@ Navigation:
 - Console logs visible in DevTools (renderer) and terminal (main process)
 
 **Production:**
-- DevTools disabled
+- DevTools are not opened automatically, but Electron's default menu still binds Ctrl+Shift+I and Ctrl+R
 - Loads from `dist/index.html` instead of dev server
 - Main process logs to terminal if run from command line
 

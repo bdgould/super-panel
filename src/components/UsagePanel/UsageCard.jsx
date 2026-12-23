@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DetailedMetricModal } from '../MetricsPanel/DetailedMetricModal';
 import { useLongPress } from '../../hooks/useLongPress';
-import { windowDisplay, formatCountdown, usageDialPoint, USAGE_STALE_MS } from '../../utils/usage';
+import { windowDisplay, formatCountdown, formatObservation, usageDialPoint, USAGE_STALE_MS } from '../../utils/usage';
 import styles from './UsagePanel.module.css';
 import claudeLogo from '../../assets/providers/claude.png';
 import codexLogo from '../../assets/providers/codex.svg';
@@ -70,7 +70,7 @@ export function UsageCard({ provider, state, now, onRefresh }) {
         <div className={styles.detailContent} style={{ '--usage-color': provider === 'claude' ? 'var(--color-accent-purple)' : 'var(--color-accent-cyan)' }}>
           <p>{state.account?.label}</p>
           <p>Source: {snapshot?.source === 'claude-web' ? 'Claude web account' : snapshot?.source === 'codex-app-server' ? 'Codex app server' : 'Waiting for reading'}</p>
-          <p>Last reading: {exactTime(snapshot?.observedAt)}</p>
+          <p>Last reading: {exactTime(snapshot?.observedAt)}{snapshot ? ` (${formatObservation(snapshot.observedAt, now)})` : ''}</p>
           <button type="button" className={styles.refreshButton} disabled={state.refreshing || reconnect || state.connection === 'connecting'} onClick={onRefresh}
             aria-label={`Refresh ${title} usage`}>{state.refreshing ? 'Refreshing…' : 'Refresh'}</button>
           {snapshot?.windows.map(window => {

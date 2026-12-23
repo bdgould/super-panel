@@ -10,6 +10,7 @@ import { SWIPE_THRESHOLD, SWIPE_VELOCITY_THRESHOLD } from '../utils/constants';
  * @param {Function} options.onSwipeDown - Callback for down swipe
  * @param {number} options.threshold - Minimum distance for swipe (default: SWIPE_THRESHOLD)
  * @param {number} options.velocityThreshold - Minimum velocity for swipe (default: SWIPE_VELOCITY_THRESHOLD)
+ * @param {Function} options.shouldIgnore - Called with the touchstart event; return true to ignore that gesture
  */
 export function useSwipe(options = {}) {
   const {
@@ -19,19 +20,22 @@ export function useSwipe(options = {}) {
     onSwipeDown,
     threshold = SWIPE_THRESHOLD,
     velocityThreshold = SWIPE_VELOCITY_THRESHOLD,
+    shouldIgnore,
   } = options;
 
+  const ignoring = useRef(false);
   const touchStart = useRef({ x: 0, y: 0, time: 0 });
   const touchEnd = useRef({ x: 0, y: 0, time: 0 });
 
   const handleTouchStart = useCallback((e) => {
+    ignoring.current = Boolean(shouldIgnore?.(e));
     const touch = e.touches[0];
     touchStart.current = {
       x: touch.clientX,
       y: touch.clientY,
       time: Date.now(),
     };
-  }, []);
+  }, [shouldIgnore]);
 
   const handleTouchMove = useCallback((e) => {
     const touch = e.touches[0];
@@ -43,6 +47,13 @@ export function useSwipe(options = {}) {
   }, []);
 
   const handleTouchEnd = useCallback(() => {
+    if (ignoring.current || touchEnd.current.time === 0) {
+      // Ignored gesture, or a tap with no movement
+      ignoring.current = false;
+      touchStart.current = { x: 0, y: 0, time: 0 };
+      touchEnd.current = { x: 0, y: 0, time: 0 };
+      return;
+    }
     const deltaX = touchEnd.current.x - touchStart.current.x;
     const deltaY = touchEnd.current.y - touchStart.current.y;
     const deltaTime = touchEnd.current.time - touchStart.current.time;

@@ -30,7 +30,7 @@
   align-items: center;
   justify-content: space-between;
   padding: var(--spacing-lg);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border-color-primary);
 }
 
 .modalTitle {
@@ -68,7 +68,7 @@
   flex-shrink: 0;
   gap: var(--spacing-xs);
   padding: var(--spacing-sm) var(--spacing-lg);
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border-color-primary);
   overflow-x: auto;
 }
 
@@ -135,7 +135,7 @@
   width: 100%;
   padding: var(--spacing-md);
   background: var(--color-bg-primary);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border-color-primary);
   border-radius: var(--radius-md);
   color: var(--color-text-primary);
   font-size: 16px;
@@ -150,7 +150,7 @@
 }
 
 .input:invalid {
-  border-color: var(--color-danger);
+  border-color: var(--color-error);
 }
 
 .infoBox {
@@ -167,6 +167,12 @@
   color: var(--color-text-primary);
 }
 
+.errorText {
+  margin: 0 0 var(--spacing-sm) 0;
+  font-size: 14px;
+  color: var(--color-warning);
+}
+
 .warningText {
   margin: 0;
   font-size: 12px;
@@ -180,7 +186,7 @@
 }
 
 .usageSection { margin: 0; }
-.usageProvider { margin-top: var(--spacing-lg); padding: var(--spacing-md); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.usageProvider { margin-top: var(--spacing-lg); padding: var(--spacing-md); border: 1px solid var(--border-color-primary); border-radius: var(--radius-md); }
 .usageName { margin: 0 0 var(--spacing-sm); font-size: 15px; font-weight: 600; }
 .usageActions { display: flex; flex-wrap: wrap; gap: var(--spacing-sm); margin-top: var(--spacing-md); }
 .usageActions .button { flex: 0 1 auto; min-height: 44px; padding: 10px 12px; text-transform: none; letter-spacing: 0; }
@@ -222,12 +228,25 @@
   min-height: 44px;
 }
 
+.footerError {
+  flex-shrink: 0;
+  margin: 0;
+  padding: var(--spacing-sm) var(--spacing-lg) 0;
+  font-size: 13px;
+  color: var(--color-warning);
+  overflow-wrap: anywhere;
+}
+
+.modalContent:focus {
+  outline: none;
+}
+
 .modalFooter {
   flex-shrink: 0;
   display: flex;
   gap: var(--spacing-md);
   padding: var(--spacing-lg);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--border-color-primary);
 }
 
 @media (max-width: 480px) {
@@ -259,7 +278,7 @@
 .cancelButton {
   background: var(--color-bg-primary);
   color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--border-color-primary);
 }
 
 .cancelButton:hover:not(:disabled) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clamp, formatBytes, formatSpeed } from '../src/utils/constants.js';
+import { clamp, formatBytes, formatSpeed, formatSpeedParts } from '../src/utils/constants.js';
 
 describe('formatBytes', () => {
   it.each([
@@ -16,6 +16,21 @@ describe('formatBytes', () => {
 describe('formatSpeed', () => {
   it('appends per second', () => {
     expect(formatSpeed(2.5 * 1024 ** 2)).toBe('2.5 MB/s');
+  });
+});
+
+describe('formatSpeedParts', () => {
+  it.each([
+    [0, '0', 'B/s'],
+    [500, '500', 'B/s'],
+    [0.4, '0', 'B/s'],
+    [1536, '1.5', 'KB/s'],
+    [3 * 1024 ** 2, '3', 'MB/s'],
+    [2 * 1024 ** 4, '2048', 'GB/s'],
+    [NaN, '0', 'B/s'],
+    [-5, '0', 'B/s'],
+  ])('splits %d into %s %s', (bytes, value, unit) => {
+    expect(formatSpeedParts(bytes)).toEqual({ value, unit });
   });
 });
 
