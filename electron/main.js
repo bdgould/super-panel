@@ -1,9 +1,10 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow, ipcMain, net, protocol } from 'electron';
 import path from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 import { setupMetricsHandlers } from './ipc/metrics.js';
 import { setupActionsHandlers } from './ipc/actions.js';
-import { setupConfigHandlers } from './ipc/config.js';
+import { setupConfigHandlers, getIconsDir } from './ipc/config.js';
+import { ICON_PROTOCOL, iconNameFromUrl, resolveIconPath } from './utils/icons.js';
 import { setupUpdater } from './updater.js';
 import { setupUsageHandlers } from './ipc/usage.js';
 
@@ -11,6 +12,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let mainWindow;
+
+// Uploaded button icons are served as sp-icon://icons/<file name>. Must be
+// registered before the app is ready.
+protocol.registerSchemesAsPrivileged([
+  { scheme: ICON_PROTOCOL, privileges: { standard: true, secure: true, supportFetchAPI: true } },
+]);
+
+function registerIconProtocol() {
+  protocol.handle(ICON_PROTOCOL, request => {
+    const name = iconNameFromUrl(request.url);
+    if (!name) return new Response('Not found', { status: 404 });
+    return net.fetch(pathToFileURL(resolveIconPath(getIconsDir(), name)).href);
+  });
+}
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -24,7 +39,9 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false, // Needed for systeminformation
+      // The preload only uses contextBridge and ipcRenderer; system metrics
+      // are collected in the main process, so the renderer stays sandboxed.
+      sandbox: true,
     },
   });
 
@@ -59,6 +76,7 @@ app.whenReady().then(() => {
     import('./usage/prototype.js').then(({ openUsagePrototype }) => openUsagePrototype());
     return;
   }
+  registerIconProtocol();
   createWindow();
 
   // Set up IPC handlers

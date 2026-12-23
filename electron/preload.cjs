@@ -45,8 +45,7 @@ contextBridge.exposeInMainWorld('electron', {
     deleteButton: (buttonId) => ipcRenderer.invoke('config:delete-button', buttonId),
     getSettings: () => ipcRenderer.invoke('config:get-settings'),
     saveSettings: (settings) => ipcRenderer.invoke('config:save-settings', settings),
-    uploadIcon: (buttonId, base64Data, filename) => ipcRenderer.invoke('config:upload-icon', buttonId, base64Data, filename),
-    getIconPath: (filename) => ipcRenderer.invoke('config:get-icon-path', filename),
+    uploadIcon: (buttonId, base64Data) => ipcRenderer.invoke('config:upload-icon', buttonId, base64Data),
   },
 
   // Auto-update (no-op in dev builds, where status is 'disabled')

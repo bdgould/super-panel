@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ICON_CATEGORIES, POPULAR_ICONS, ALL_ICONS } from './iconPresets';
+import { iconUrl } from '../../utils/icons';
 import styles from './IconPicker.module.css';
 
 const MODES = {
@@ -76,7 +77,7 @@ export default function IconPicker({ value, onChange, buttonId }) {
 
       try {
         // Call IPC to save the image
-        const result = await window.electron.config.uploadIcon(buttonId, base64Data, file.name);
+        const result = await window.electron.config.uploadIcon(buttonId, base64Data);
 
         if (result.success) {
           onChange({
@@ -119,7 +120,7 @@ export default function IconPicker({ value, onChange, buttonId }) {
         return <FontAwesomeIcon icon={iconData.icon} className={styles.previewFontAwesome} />;
       }
     } else if (currentIcon.type === 'image') {
-      return <img src={uploadPreview || `icon://${currentIcon.value}`} alt="Icon" className={styles.previewImage} />;
+      return <img src={uploadPreview || iconUrl(currentIcon.value)} alt="Icon" className={styles.previewImage} />;
     }
     return <span className={styles.previewEmoji}>⚡</span>;
   };
@@ -258,7 +259,7 @@ export default function IconPicker({ value, onChange, buttonId }) {
             {uploadPreview || (currentIcon.type === 'image' && currentIcon.value) ? (
               <div className={styles.uploadedPreview}>
                 <img
-                  src={uploadPreview || `icon://${currentIcon.value}`}
+                  src={uploadPreview || iconUrl(currentIcon.value)}
                   alt="Uploaded icon"
                 />
                 <p className={styles.uploadHint}>Tap to change image</p>

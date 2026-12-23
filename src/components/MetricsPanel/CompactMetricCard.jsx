@@ -25,6 +25,15 @@ export function CompactMetricCard({ title, value, unit = '%', icon, color, onExp
       className={styles.compactCard}
       {...longPressProps}
       style={{ '--card-color': displayColor }}
+      role="button"
+      tabIndex={0}
+      aria-label={`${title}: ${value} ${unit}. Press and hold for details.`}
+      onKeyDown={event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onExpand?.();
+        }
+      }}
     >
       {/* Icon */}
       <div className={styles.cardIcon}>{icon}</div>
